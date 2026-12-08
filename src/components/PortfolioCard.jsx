@@ -19,13 +19,15 @@ export default function PortfolioCard({ project, onOpen }) {
       onKeyDown={handleKeyDown}
       role="button"
       tabIndex={0}
-      aria-label={`View ${project.title} concept`}
+      aria-label={`View ${project.title} gallery`}
     >
       <div className="portfolio-image-wrap">
         <img src={project.image} alt={project.title} loading="lazy" />
         <div className="portfolio-overlay">
           <span>{project.concept}</span>
-          <span className="portfolio-view">View concept <ArrowUpRight size={16} /></span>
+          <span className="portfolio-view">
+            View gallery <ArrowUpRight size={16} />
+          </span>
         </div>
       </div>
       <div className="portfolio-meta">

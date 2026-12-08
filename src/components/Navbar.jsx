@@ -15,7 +15,7 @@ export default function Navbar({ navItems, menuOpen, setMenuOpen, scrolled }) {
               {item.label}
             </a>
           ))}
-          <a href="#contact" className="nav-cta" onClick={() => setMenuOpen(false)}>
+          <a href="#get-in-touch" className="nav-cta" onClick={() => setMenuOpen(false)}>
             Let&apos;s Talk
           </a>
         </div>

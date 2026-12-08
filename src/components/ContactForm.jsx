@@ -1,19 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { AlertCircle, CheckCircle2, ChevronDown, Check, LoaderCircle } from 'lucide-react'
-import { contactEmail, whatsappUrl } from '../data/siteData'
+import emailjs from '@emailjs/browser'
+import { contactWhatsappUrl, services } from '../data/siteData'
 
-const serviceOptions = [
-  'Logo Design & Brand Identity',
-  'Social Media Creatives',
-  'Packaging & Label Design',
-  'Brochure & Catalogue Design',
-  'Business Stationery Design',
-  'Banner, Hoarding & Advertising Design',
-  'Web Design',
-  'Premium Printing Solutions',
-  'Additional Creative Services',
-]
+const serviceOptions = [...services.map(({ title }) => title), 'Other']
+const emailJsServiceId = import.meta.env.VITE_EMAILJS_SERVICE_ID?.trim()
+const emailJsTemplateId = import.meta.env.VITE_EMAILJS_TEMPLATE_ID?.trim()
+const emailJsPublicKey = import.meta.env.VITE_EMAILJS_PUBLIC_KEY?.trim()
 
 const emailDomainSuggestions = {
   'ail.com': 'gmail.com',
@@ -40,40 +34,46 @@ function getEmailDomainError(email) {
     : ''
 }
 
-export default function ContactForm() {
+export default function ContactForm({ selectedService, setSelectedService }) {
   const [status, setStatus] = useState({ type: 'idle', message: '' })
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [selectedService, setSelectedService] = useState('')
   const [serviceMenuOpen, setServiceMenuOpen] = useState(false)
   const [emailError, setEmailError] = useState('')
+  const [honeypotValue, setHoneypotValue] = useState('')
+  const submissionInProgress = useRef(false)
 
   useEffect(() => {
-    if (status.type !== 'success') return undefined
+    if (status.type !== 'success' && status.type !== 'error') return undefined
 
     const timeoutId = window.setTimeout(() => {
       setStatus((currentStatus) =>
-        currentStatus.type === 'success' ? { type: 'idle', message: '' } : currentStatus,
+        currentStatus.type === 'success' || currentStatus.type === 'error'
+          ? { type: 'idle', message: '' }
+          : currentStatus,
       )
-    }, 10_000)
+    }, 7_000)
 
     return () => window.clearTimeout(timeoutId)
   }, [status.type])
 
   const handleSubmit = async (event) => {
     event.preventDefault()
+    if (submissionInProgress.current) return
 
     const form = event.currentTarget
     const nameInput = form.elements.name
     const emailInput = form.elements.email
     const phoneInput = form.elements.phone
-    const name = nameInput.value.trim()
     const email = emailInput.value.trim()
     const phone = phoneInput.value.trim()
+    const name = nameInput.value.trim()
 
     nameInput.setCustomValidity(
       name.length < 2 ? 'Please enter your name using at least 2 characters.' : '',
     )
-    if (!nameInput.reportValidity()) return
+    if (!nameInput.reportValidity()) {
+      return
+    }
 
     const phoneDigits = phone.replace(/\D/g, '')
     phoneInput.setCustomValidity(
@@ -83,12 +83,16 @@ export default function ContactForm() {
         ? 'Enter a phone number containing 7 to 15 digits.'
         : '',
     )
-    if (!phoneInput.reportValidity()) return
+    if (!phoneInput.reportValidity()) {
+      return
+    }
 
     const emailValidationError = getEmailDomainError(email)
     setEmailError(emailValidationError)
     emailInput.setCustomValidity(emailValidationError)
-    if (!emailInput.reportValidity()) return
+    if (!emailInput.reportValidity()) {
+      return
+    }
 
     if (!selectedService) {
       setServiceMenuOpen(true)
@@ -96,65 +100,90 @@ export default function ContactForm() {
       return
     }
 
-    const formData = new FormData(form)
-    const submission = Object.fromEntries(formData.entries())
-    submission.name = name
-    submission.email = email
-    submission.phone = phone
-    submission.description = String(submission.description || '').trim()
-    submission.service = selectedService
-    submission._replyto = submission.email
-    submission._subject = `New project inquiry — ${submission.service}`
-    submission._template = 'table'
+    if (honeypotValue.trim()) {
+      setStatus({
+        type: 'error',
+        message: 'Your enquiry could not be sent. Please try again or contact us on WhatsApp.',
+      })
+      return
+    }
 
+    if (
+      !emailJsServiceId ||
+      !emailJsTemplateId ||
+      !emailJsPublicKey ||
+      [emailJsServiceId, emailJsTemplateId, emailJsPublicKey].some((value) =>
+        value.startsWith('YOUR_'),
+      )
+    ) {
+      setStatus({
+        type: 'error',
+        message: 'Email is not configured yet. Please contact us on WhatsApp.',
+      })
+      return
+    }
+
+    const templateParams = {
+      name,
+      email,
+      phone,
+      service: selectedService,
+      project_details: form.elements.description.value.trim() || 'Not provided',
+    }
+
+    submissionInProgress.current = true
     setIsSubmitting(true)
-    setStatus({ type: 'pending', message: 'Sending your inquiry…' })
+    setStatus({ type: 'pending', message: 'Sending your enquiry…' })
 
     try {
-      const response = await fetch(`https://formsubmit.co/ajax/${contactEmail}`, {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(submission),
+      const response = await emailjs.send(emailJsServiceId, emailJsTemplateId, templateParams, {
+        publicKey: emailJsPublicKey,
       })
-      const result = await response.json()
-
-      if (!response.ok || (result.success !== true && result.success !== 'true')) {
-        throw new Error(result.message || 'The email service could not confirm your inquiry.')
+      if (response.status !== 200) {
+        throw new Error('EmailJS did not confirm the submission.')
       }
 
       form.reset()
       setSelectedService('')
+      setHoneypotValue('')
       setStatus({
         type: 'success',
-        message: 'Thank you! Your inquiry has been submitted. Our team will be in touch shortly.',
+        message: 'Thank you! Your enquiry was submitted successfully. Our team will be in touch shortly.',
       })
     } catch (error) {
-      console.error('Unable to submit project inquiry:', error)
+      console.error('Unable to send project enquiry through EmailJS:', error)
       setStatus({
         type: 'error',
-        message:
-          error instanceof Error
-            ? error.message
-            : 'We could not submit your inquiry. Please try WhatsApp or email us directly.',
+        message: 'Your enquiry was not sent. Please try again or connect with us on WhatsApp.',
       })
     } finally {
+      submissionInProgress.current = false
       setIsSubmitting(false)
     }
   }
 
   return (
     <form className="contact-form" onSubmit={handleSubmit}>
-      <input type="hidden" name="_template" value="table" />
+      <input
+        className="contact-form-honeypot"
+        type="text"
+        name="company_website"
+        value={honeypotValue}
+        onChange={(event) => setHoneypotValue(event.currentTarget.value)}
+        autoComplete="off"
+        tabIndex={-1}
+        aria-hidden="true"
+      />
+      <div className="contact-form-heading">
+        <h3>Let&apos;s Discuss Your Project</h3>
+      </div>
       <div className="field-row two-up">
         <label>
           <span>Name <span aria-hidden="true">*</span></span>
           <input
             type="text"
             name="name"
-            placeholder="Your name"
+            placeholder="Enter your full name"
             autoComplete="name"
             minLength={2}
             maxLength={80}
@@ -172,7 +201,7 @@ export default function ContactForm() {
           <input
             type="email"
             name="email"
-            placeholder="you@example.com"
+            placeholder="Enter your email address"
             autoComplete="email"
             maxLength={254}
             required
@@ -205,11 +234,11 @@ export default function ContactForm() {
 
       <div className="field-row two-up">
         <label>
-          <span>Phone <span aria-hidden="true">*</span></span>
+          <span>Phone Number <span aria-hidden="true">*</span></span>
           <input
             type="tel"
             name="phone"
-            placeholder="+91 98765 43210"
+            placeholder="Enter your contact number"
             autoComplete="tel"
             inputMode="tel"
             title="Enter a phone number with 7 to 15 digits."
@@ -219,7 +248,7 @@ export default function ContactForm() {
           />
         </label>
         <div className="contact-service-field">
-          <span id="service-select-label">Service <span aria-hidden="true">*</span></span>
+          <span id="service-select-label">Service Interested In <span aria-hidden="true">*</span></span>
           <input type="hidden" name="service" value={selectedService} />
           <div
             className="service-select"
@@ -286,26 +315,26 @@ export default function ContactForm() {
       </div>
 
       <label>
-        <span>Project description <span className="optional-label">(Optional)</span></span>
+        <span>Project Details <span className="optional-label">(Optional)</span></span>
         <textarea
           name="description"
           rows="5"
-          placeholder="What are you looking to create? Share your goals, audience, required formats or quantities, preferred timeline, and any useful references."
+          placeholder="Tell us about your project, requirements, quantity, preferred timeline or any specific ideas you have in mind."
           maxLength={3000}
         />
       </label>
 
       <div className="form-actions">
         <button type="submit" className="primary-button" disabled={isSubmitting}>
-          {isSubmitting ? 'Sending inquiry…' : 'Send inquiry'}
+          {isSubmitting ? 'Sending enquiry…' : 'Send Enquiry →'}
         </button>
         <a
-          href={whatsappUrl}
+          href={contactWhatsappUrl}
           className="secondary-button"
           target="_blank"
           rel="noreferrer"
         >
-          WhatsApp us
+          WhatsApp Us
         </a>
       </div>
       <AnimatePresence mode="wait" initial={false}>
@@ -329,12 +358,25 @@ export default function ContactForm() {
                 <LoaderCircle className="status-spinner" size={21} />
               )}
             </span>
-            <span>{status.message}</span>
+            <span className="form-status-content">
+              <span>{status.message}</span>
+              {status.type === 'error' ? (
+                <a
+                  className="form-status-whatsapp"
+                  href={contactWhatsappUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Chat with us on WhatsApp
+                </a>
+              ) : null}
+            </span>
           </motion.div>
         ) : null}
       </AnimatePresence>
       <p className="form-note">
-        Submissions are relayed through FormSubmit to {contactEmail}. We&apos;ll use your email to reply.
+        Your details are safe with us. We&apos;ll get in touch to understand your requirements and
+        discuss the next steps.
       </p>
     </form>
   )
