@@ -167,10 +167,11 @@ export default function ContactForm({ selectedService, setSelectedService }) {
       <input
         className="contact-form-honeypot"
         type="text"
-        name="company_website"
+        name="contact_form_reference"
         value={honeypotValue}
         onChange={(event) => setHoneypotValue(event.currentTarget.value)}
-        autoComplete="off"
+        autoComplete="new-password"
+        readOnly
         tabIndex={-1}
         aria-hidden="true"
       />
