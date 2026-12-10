@@ -106,24 +106,21 @@ a {
 
 .brand-mark {
   display: inline-flex;
-  flex-direction: column;
-  gap: 0;
-  line-height: 0.9;
-  font-family: var(--font-display);
+  align-items: center;
+  flex-shrink: 0;
 }
 
-.brand-word {
-  font-size: clamp(1.5rem, 2vw, 2rem);
-  font-weight: 700;
-  letter-spacing: -0.08em;
-  color: #f5f2eb;
+.brand-logo {
+  display: block;
+  width: 178px;
+  height: 58px;
+  object-fit: contain;
+  object-position: left center;
 }
 
-.brand-sub {
-  font-size: 0.57rem;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: #c3d0dc;
+.footer-brand-logo {
+  width: 200px;
+  height: 66px;
 }
 
 .nav-links {

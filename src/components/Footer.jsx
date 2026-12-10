@@ -1,5 +1,6 @@
 import { MapPin, MessageCircle } from 'lucide-react'
 import { contactEmail, contactWhatsappUrl, navItems, services } from '../data/siteData'
+import logo from '../assets/am-logo.png'
 
 const businessAddress =
   'D-606, PNTC, Radio Mirchi Road, Prahladnagar, Ahmedabad- 380015.'
@@ -51,10 +52,9 @@ export default function Footer() {
     <footer className="site-footer">
       <div className="container footer-grid">
         <div className="footer-about">
-          <div className="brand-mark brand-mark-footer">
-            <span className="brand-word">A&amp;M</span>
-            <span className="brand-sub">Graphic Designers</span>
-          </div>
+          <a href="#home" className="brand-mark brand-mark-footer" aria-label="A&M Graphic Designers home">
+            <img className="brand-logo footer-brand-logo" src={logo} alt="A&M Graphic Designers" />
+          </a>
           <h3 className="footer-tagline">We Design. We Print. Beyond Imagination.</h3>
           <p>
             A&amp;M Graphic Designers is a creative design and printing studio dedicated to

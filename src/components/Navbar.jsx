@@ -1,12 +1,12 @@
 import { Menu, X } from 'lucide-react'
+import logo from '../assets/am-logo.png'
 
 export default function Navbar({ navItems, menuOpen, setMenuOpen, scrolled }) {
   return (
     <header className={`site-header ${menuOpen ? 'menu-open' : ''} ${scrolled ? 'is-scrolled' : ''}`}>
       <nav className="main-nav container">
         <a href="#home" className="brand-mark" aria-label="A&M Graphic Designers home">
-          <span className="brand-word">A&amp;M</span>
-          <span className="brand-sub">Graphic Designers</span>
+          <img className="brand-logo" src={logo} alt="A&M Graphic Designers" />
         </a>
 
         <div className={`nav-links ${menuOpen ? 'shown' : ''}`}>
